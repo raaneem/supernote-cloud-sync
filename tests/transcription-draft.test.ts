@@ -10,6 +10,7 @@ import type { SupernoteSyncSettings } from "../src/main";
 const settings = (
   update: Partial<SupernoteSyncSettings> = {},
 ): SupernoteSyncSettings => ({
+  cloudRegion: "international",
   targetFolder: "supernote",
   pushFolder: "Document/Obsidian",
   autoSyncMinutes: 0,

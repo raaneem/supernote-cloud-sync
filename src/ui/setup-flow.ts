@@ -74,6 +74,28 @@ export const setupFlowView = (
     let email = "";
     let password = "";
     let passwordInput: HTMLInputElement | null = null;
+    // Supernote accounts are region-locked: an account registered on the
+    // Chinese deployment does not exist on the international one (and vice
+    // versa), so the region must be right before signing in. Hidden once
+    // signed in — changing it signs you out (see updateSettings).
+    if (!plugin.isLoggedIn) {
+      new Setting(container)
+        .setName("Server region")
+        .setDesc(
+          "Where your Supernote account was registered. Pick China if your account was created on cloud.supernote.com.cn — the wrong region looks like a wrong password.",
+        )
+        .addDropdown((dropdown) =>
+          dropdown
+            .addOption("international", "International")
+            .addOption("china", "China")
+            .setValue(plugin.settings.cloudRegion)
+            .onChange((value) => {
+              void plugin.updateSettings({
+                cloudRegion: value === "china" ? "china" : "international",
+              });
+            }),
+        );
+    }
     new Setting(container)
       .setName("Account")
       .setDesc(prerequisite(plugin, "account").detail)
