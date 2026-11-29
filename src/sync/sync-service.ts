@@ -246,25 +246,38 @@ export class SyncService {
         existing.vaultPath = vaultPath;
       }
     }
+    const localMd5 = localBytes === null ? null : md5(localBytes);
+
+    // A tracked file whose local copy diverges from its baseline is a local
+    // edit — protect it without a cloud round-trip.
     if (
-      localBytes !== null &&
-      (!existing ||
-        existing.vaultPath !== vaultPath ||
-        !sameMd5(md5(localBytes), existing.md5))
+      localMd5 !== null &&
+      existing &&
+      (existing.vaultPath !== vaultPath || !sameMd5(localMd5, existing.md5))
     ) {
       return {
         status: "protected",
         vaultPath,
-        ...(existing?.pageCount !== undefined
+        ...(existing.pageCount !== undefined
           ? { pageCount: existing.pageCount }
           : {}),
       };
     }
+
     let descriptor;
     try {
       descriptor = await this.cloud.getDownloadDescriptor(input.file.id);
     } catch (error) {
       throw this.downloadError(input.file, error);
+    }
+
+    // An untracked local file (e.g. a folder removed from mirroring and added
+    // back, leaving files in place without a baseline) is adopted when it
+    // already matches the Cloud file, and protected otherwise.
+    const adopting =
+      localMd5 !== null && !existing && sameMd5(localMd5, descriptor.md5);
+    if (localMd5 !== null && !existing && !adopting) {
+      return { status: "protected", vaultPath };
     }
 
     if (
@@ -283,10 +296,14 @@ export class SyncService {
     }
 
     let bytes: Uint8Array;
-    try {
-      bytes = await this.cloud.download(descriptor.url);
-    } catch (error) {
-      throw this.downloadError(input.file, error);
+    if (adopting && localBytes !== null) {
+      bytes = localBytes;
+    } else {
+      try {
+        bytes = await this.cloud.download(descriptor.url);
+      } catch (error) {
+        throw this.downloadError(input.file, error);
+      }
     }
     const isNote = input.file.fileName.toLocaleLowerCase().endsWith(".note");
     let pageCount: number | undefined;
@@ -316,13 +333,15 @@ export class SyncService {
       ...(existing?.watchHooks ? { watchHooks: existing.watchHooks } : {}),
     };
 
-    await this.vault.writeBinary(vaultPath, bytes);
+    if (!adopting) {
+      await this.vault.writeBinary(vaultPath, bytes);
+    }
     manifest.files[input.file.id] = entry;
     if (!callerManifest) {
       await saveManifest(this.vault, this.manifestPath, manifest);
     }
     return {
-      status: "mirrored",
+      status: adopting ? "skipped" : "mirrored",
       vaultPath,
       ...(pageCount !== undefined ? { pageCount } : {}),
     };
