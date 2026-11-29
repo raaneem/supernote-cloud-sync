@@ -114,6 +114,11 @@ interface NoteReaderOptions {
 interface PageSurface {
   element: HTMLElement;
   canvas: HTMLCanvasElement;
+  // Vector-ink pages display as an SVG <img> (crisp at any zoom) instead of
+  // the raster canvas; exactly one of the two is visible at a time.
+  image: HTMLImageElement;
+  svgObjectUrl: string | null;
+  displayKind: "canvas" | "image";
   pageNumber: number | null;
   renderSequence: number;
 }
@@ -577,7 +582,16 @@ export class NoteReader {
     this.releaseCanvasResource(surface.canvas);
     surface.canvas.width = 1;
     surface.canvas.height = 1;
+    this.releaseSurfaceSvg(surface);
     surface.element.remove();
+  }
+
+  private releaseSurfaceSvg(surface: PageSurface): void {
+    if (surface.svgObjectUrl !== null) {
+      URL.revokeObjectURL(surface.svgObjectUrl);
+      surface.svgObjectUrl = null;
+    }
+    surface.image.removeAttribute("src");
   }
 
   private createPageSurface(): PageSurface {
@@ -588,9 +602,20 @@ export class NoteReader {
       attr: { width: "1", height: "1" },
     });
     this.resizeCanvas(canvas, 3, 4);
+    // Same class as the canvas so it inherits the page layout CSS
+    // (aspect-ratio, object-fit, transform-origin); hidden until an SVG
+    // page uses it.
+    const image = element.createEl("img", {
+      cls: "supernote-reader-canvas",
+      attr: { alt: "" },
+    });
+    image.hidden = true;
     return {
       element,
       canvas,
+      image,
+      svgObjectUrl: null,
+      displayKind: "canvas",
       pageNumber: null,
       renderSequence: 0,
     };
@@ -713,6 +738,20 @@ export class NoteReader {
     generation: number,
   ): Promise<void> {
     try {
+      // Prefer the vector-ink SVG (crisp at any zoom); pages without
+      // trustworthy vector ink return null and use the raster bitmap.
+      const svg = await this.options.session
+        .renderSvg(pageNumber)
+        .catch(() => null);
+      if (
+        svg !== null &&
+        generation === this.renderSequence &&
+        sequence === surface.renderSequence &&
+        surface.pageNumber === pageNumber
+      ) {
+        this.drawSurfaceSvg(surface, pageNumber, svg);
+        return;
+      }
       const handle = await this.options.session.bitmap(pageNumber);
       try {
         if (
@@ -757,12 +796,52 @@ export class NoteReader {
     }
   }
 
+  // Displays a vector-ink page as an SVG <img> (crisp at any zoom) in place
+  // of the raster canvas. The canvas backing is released - an SVG page
+  // holds no canvas memory, only the (small) SVG blob URL.
+  private drawSurfaceSvg(
+    surface: PageSurface,
+    pageNumber: number,
+    svg: string,
+  ): void {
+    this.releaseSurfaceSvg(surface);
+    const url = URL.createObjectURL(
+      new Blob([svg], { type: "image/svg+xml" }),
+    );
+    surface.svgObjectUrl = url;
+    surface.image.src = url;
+    // No aspect-ratio var needed: the SVG has intrinsic dimensions, and the
+    // shared class's object-fit: contain letterboxes it correctly.
+    this.releaseCanvasResource(surface.canvas);
+    surface.canvas.width = 1;
+    surface.canvas.height = 1;
+    surface.canvas.hidden = true;
+    surface.image.hidden = false;
+    surface.displayKind = "image";
+    surface.element.removeClass("is-loading");
+    surface.canvas.removeClass("is-loading");
+    if (this.surfaces?.current === surface) {
+      this.syncTransformGeometry();
+      this.applyTransform();
+    }
+    if (
+      this.activeTransition?.targetPage === pageNumber &&
+      this.transitionAnimationComplete
+    ) {
+      this.commitTransition();
+    }
+  }
+
   private drawSurfaceBitmap(
     surface: PageSurface,
     pageNumber: number,
     bitmap: ImageBitmap,
     preserveOnRejection = false,
   ): boolean {
+    this.releaseSurfaceSvg(surface);
+    surface.image.hidden = true;
+    surface.canvas.hidden = false;
+    surface.displayKind = "canvas";
     const canvas = surface.canvas;
     canvas.style.setProperty(
       "--supernote-page-aspect-ratio",
@@ -1385,20 +1464,24 @@ export class NoteReader {
       this.writeTrackPosition(writes.track.percent, writes.track.pixelOffset);
     }
     if (writes.canvas) {
-      const canvas = this.surfaces?.current.canvas;
-      if (canvas) {
+      const surface = this.surfaces?.current;
+      if (surface) {
         const zoomed = writes.canvas.zoom > 1;
         if (this.viewport?.hasClass("is-zoomed") !== zoomed) {
           this.viewport?.toggleClass("is-zoomed", zoomed);
         }
-        if (canvas.hasClass("is-transforming") !== zoomed) {
-          canvas.toggleClass("is-transforming", zoomed);
+        const animate =
+          writes.canvas.animate === true && !this.prefersReducedMotion();
+        // Both display elements get the transform (one is always hidden), so
+        // whichever is visible - canvas for raster, img for vector SVG -
+        // zooms and pans identically.
+        for (const el of [surface.canvas, surface.image]) {
+          if (el.hasClass("is-transforming") !== zoomed) {
+            el.toggleClass("is-transforming", zoomed);
+          }
+          this.setTransformAnimation(el, animate);
+          el.style.transform = `translate(${writes.canvas.panX}px, ${writes.canvas.panY}px) scale(${writes.canvas.zoom})`;
         }
-        this.setTransformAnimation(
-          canvas,
-          writes.canvas.animate === true && !this.prefersReducedMotion(),
-        );
-        canvas.style.transform = `translate(${writes.canvas.panX}px, ${writes.canvas.panY}px) scale(${writes.canvas.zoom})`;
         this.syncZoomToolbar();
       }
     }
@@ -1762,7 +1845,7 @@ export class NoteReader {
   }
 
   private setTransformAnimation(
-    canvas: HTMLCanvasElement,
+    canvas: HTMLElement,
     animate: boolean,
   ): void {
     if (!animate) {
