@@ -63,7 +63,6 @@ const createLease = (
         options.render?.(pageNumber, signal) ??
         Promise.resolve(createHandle(pageNumber)),
     ),
-  renderSvg: vi.fn(async () => null),
   renderPng: vi.fn(),
   updateView: vi.fn().mockReturnValue({ updated: true }),
   close: vi.fn(),

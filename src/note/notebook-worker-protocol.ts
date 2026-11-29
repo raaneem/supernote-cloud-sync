@@ -42,14 +42,6 @@ export type NotebookWorkerRequest =
       output: "png";
       scale: number;
       encoding?: "opaque-rgb";
-    }
-  | {
-      type: "render";
-      id: number;
-      sessionId: number;
-      generation: number;
-      pageNumber: number;
-      output: "svg";
     };
 
 export type NotebookWorkerResponse =
@@ -88,14 +80,4 @@ export type NotebookWorkerResponse =
       generation: number;
       output: "png";
       page: RenderedNotebookPage;
-    }
-  | {
-      type: "rendered";
-      id: number;
-      sessionId: number;
-      generation: number;
-      output: "svg";
-      /** Null when the page has no trustworthy vector ink - the caller
-       * falls back to the bitmap path for it. */
-      svg: string | null;
     };

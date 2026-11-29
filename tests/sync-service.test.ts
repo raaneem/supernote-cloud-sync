@@ -98,7 +98,6 @@ const createNotebooks = (
         }),
         bitmap: vi.fn(),
         thumbnailBitmap: vi.fn(),
-        renderSvg: vi.fn(async () => null),
         renderPng: vi.fn(),
         updateView: vi.fn(),
         close: vi.fn(),

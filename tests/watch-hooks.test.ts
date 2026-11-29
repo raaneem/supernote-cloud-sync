@@ -120,7 +120,6 @@ const setup = (
   vault.text.set("supernote/.sync-manifest.json", JSON.stringify(manifest()));
   const renderer = {
     pageMd5s: vi.fn(() => pageMd5s),
-    renderSvg: vi.fn(async () => null),
     renderPng: vi.fn(async (pageNumber: number) => ({
       png: new Uint8Array([pageNumber]),
       width: 1920,
@@ -150,7 +149,6 @@ const setup = (
         }),
         bitmap: vi.fn(),
         thumbnailBitmap: vi.fn(),
-        renderSvg: vi.fn(async () => null),
         renderPng: renderer.renderPng,
         updateView: vi.fn(),
         close: vi.fn(),
