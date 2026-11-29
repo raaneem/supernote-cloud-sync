@@ -32,7 +32,7 @@
     "pako": "1.0.11",
     "pdf-lib": "1.17.1",
     "spark-md5": "3.0.2",
-    "supernote-typescript": "0.3.0"
+    "supernote-typescript": "0.7.3"
   },
   "devDependencies": {
     "@eslint/js": "9.32.0",
@@ -56,7 +56,7 @@
   },
   "pnpm": {
     "overrides": {
-      "supernote-typescript@0.3.0>image-js": "-"
+      "supernote-typescript@0.7.3>image-js": "-"
     }
   }
 }
