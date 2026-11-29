@@ -61,8 +61,14 @@ export const buildPageSvg = (
   backgroundPng: Uint8Array,
   primitives: readonly VectorInkPrimitive[],
 ): string => {
+  // viewBox only, no fixed width/height: an <img> sizing this SVG then
+  // rasterizes it at the DISPLAY size (resolution-independent), instead of
+  // rasterizing once at a fixed intrinsic size and magnifying that bitmap
+  // when the page is shown larger (fit-width on a wide viewport, or zoom) -
+  // which read as "dotted" strokes. The viewBox still gives the <img> its
+  // intrinsic aspect ratio.
   const parts = [
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}">`,
     `<image href="data:image/png;base64,${encodeBase64(backgroundPng)}" width="${width}" height="${height}"/>`,
   ];
   for (const primitive of primitives) {
