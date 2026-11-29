@@ -764,8 +764,7 @@ export class NotebookService implements NotebookSessionProvider {
         ),
       renderPng: (pageNumber, scale = 1, encoding) =>
         this.renderPng(record, descriptor, pageNumber, scale, encoding),
-      renderSvg: (pageNumber) =>
-        this.renderSvg(record, descriptor, pageNumber),
+      renderSvg: (pageNumber) => this.renderSvg(record, descriptor, pageNumber),
       updateView: (view) => this.updateView(record, descriptor, state, view),
       close: () => {
         if (state.closed) {

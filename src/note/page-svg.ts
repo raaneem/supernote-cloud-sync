@@ -26,7 +26,11 @@ const encodeBase64 = (bytes: Uint8Array): string => {
     const c = bytes[index + 2];
     chars.push(BASE64_CHARS[a >> 2]!);
     chars.push(BASE64_CHARS[((a & 0x03) << 4) | ((b ?? 0) >> 4)]!);
-    chars.push(b === undefined ? "=" : BASE64_CHARS[((b & 0x0f) << 2) | ((c ?? 0) >> 6)]!);
+    chars.push(
+      b === undefined
+        ? "="
+        : BASE64_CHARS[((b & 0x0f) << 2) | ((c ?? 0) >> 6)]!,
+    );
     chars.push(c === undefined ? "=" : BASE64_CHARS[c & 0x3f]!);
   }
   return chars.join("");

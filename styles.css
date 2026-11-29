@@ -1324,3 +1324,19 @@ body.supernote-mobile-reader-active .mobile-navbar {
     transition: none !important;
   }
 }
+
+/* Fit-width reading mode (src/viewer/note-reader.ts): pages render at
+   viewport width and scroll vertically with native scroll, instead of the
+   default fit-page letterboxing. The transform zoom is a fit-page-mode
+   interaction and is reset while fit-width is active. */
+.supernote-reader-viewport.is-fit-width .supernote-reader-surface {
+  align-items: flex-start;
+  overflow-y: auto;
+}
+
+.supernote-reader-viewport.is-fit-width .supernote-reader-canvas {
+  height: auto;
+  max-height: none;
+  max-width: 100%;
+  width: 100%;
+}

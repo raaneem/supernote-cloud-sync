@@ -199,6 +199,14 @@ export class NoteReader {
   private pagerPreparationGeneration = 0;
   private visible = true;
   private viewMode: "pager" | "grid" = "pager";
+  // Fit-width (default) reads pages at viewport width with native vertical
+  // scroll; fit-page shows the whole page and enables the transform zoom.
+  private fitWidth = true;
+  // Wheel page-turn (fit-page only): accumulates vertical wheel delta and
+  // turns once per gesture, with a cooldown so a trackpad fling doesn't skip
+  // several pages.
+  private wheelTurnAccumulator = 0;
+  private wheelTurnCooldownUntil = 0;
   private rtl = false;
   private reducedMotion = false;
   private initialPageHandle: NoteReaderOptions["initialPageHandle"];
@@ -335,6 +343,9 @@ export class NoteReader {
       case "pages":
         this.renderGrid();
         break;
+      case "toggle-fit-width":
+        this.toggleFitWidth();
+        break;
       case "zoom-out":
         this.changeZoomByStep(-1);
         break;
@@ -465,6 +476,7 @@ export class NoteReader {
     this.viewport = this.root.createDiv({
       cls: "supernote-reader-viewport",
     });
+    this.viewport.toggleClass("is-fit-width", this.fitWidth);
     this.track = this.viewport.createDiv({
       cls: "supernote-reader-track",
     });
@@ -805,9 +817,7 @@ export class NoteReader {
     svg: string,
   ): void {
     this.releaseSurfaceSvg(surface);
-    const url = URL.createObjectURL(
-      new Blob([svg], { type: "image/svg+xml" }),
-    );
+    const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
     surface.svgObjectUrl = url;
     surface.image.src = url;
     // No aspect-ratio var needed: the SVG has intrinsic dimensions, and the
@@ -1369,9 +1379,28 @@ export class NoteReader {
     if (this.activeTransition !== null) {
       return;
     }
+    if (this.fitWidth) {
+      // Zooming is a fit-page interaction; leave fit-width first.
+      this.fitWidth = false;
+      this.applyFitWidthMode();
+    }
     this.syncTransformGeometry();
     if (this.viewportTransform.stepZoom(direction)) {
       this.applyTransform(true);
+    }
+  }
+
+  private toggleFitWidth(): void {
+    this.fitWidth = !this.fitWidth;
+    this.applyFitWidthMode();
+  }
+
+  private applyFitWidthMode(): void {
+    this.viewport?.toggleClass("is-fit-width", this.fitWidth);
+    // Fit-width reads with native scroll, not the transform zoom - reset it
+    // so a stale pan/zoom doesn't leave the page offset.
+    if (this.fitWidth && this.viewportTransform.reset()) {
+      this.applyTransform();
     }
   }
 
@@ -1515,6 +1544,29 @@ export class NoteReader {
         }
         if (result.changed) {
           this.applyTransform();
+        }
+        // At fit-page (not zoomed, not fit-width's native scroll), an
+        // unconsumed vertical wheel turns the page.
+        if (
+          !result.consumed &&
+          !this.fitWidth &&
+          !pageTransitionActive &&
+          !this.viewportTransform.canZoomOut &&
+          event.deltaY !== 0
+        ) {
+          const now = performance.now();
+          if (now < this.wheelTurnCooldownUntil) {
+            event.preventDefault();
+          } else {
+            this.wheelTurnAccumulator += event.deltaY;
+            if (Math.abs(this.wheelTurnAccumulator) >= 60) {
+              const direction = this.wheelTurnAccumulator > 0 ? 1 : -1;
+              this.wheelTurnAccumulator = 0;
+              this.wheelTurnCooldownUntil = now + 250;
+              event.preventDefault();
+              this.navigateBy(direction);
+            }
+          }
         }
       },
       { passive: false },
@@ -1844,10 +1896,7 @@ export class NoteReader {
     };
   }
 
-  private setTransformAnimation(
-    canvas: HTMLElement,
-    animate: boolean,
-  ): void {
+  private setTransformAnimation(canvas: HTMLElement, animate: boolean): void {
     if (!animate) {
       if (
         this.transformAnimationTimer !== null ||

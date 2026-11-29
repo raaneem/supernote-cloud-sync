@@ -50,7 +50,7 @@ const PROPERTY_SLOT_BYTES = 16;
 const STRING_HEADER_BYTES = 16;
 
 const estimateParsedMetadataBytes = (
-  root: object,
+  root: unknown,
   sourceBuffer: ArrayBuffer,
 ): number => {
   const seenObjects = new WeakSet<object>();
@@ -145,6 +145,8 @@ const pageFingerprint = (page: SupernoteX["pages"][number]): string => {
 };
 
 const devicePage = (note: SupernoteX): number | null => {
+  // SAFETY: IHeader's type doesn't declare FINALOPERATION_PAGE, but real
+  // .note headers carry it - cast to a record to read the untyped field.
   const raw = (note.header as unknown as Record<string, unknown>)[
     "FINALOPERATION_PAGE"
   ];
@@ -312,7 +314,7 @@ export class NotebookWorkerRuntime {
       );
     }
 
-      this.inFlightRenders += 1;
+    this.inFlightRenders += 1;
     this.activeRenderIds.add(request.id);
     try {
       this.throwIfCancelled(request.id);
@@ -414,12 +416,7 @@ export class NotebookWorkerRuntime {
       vectorPage.strokes,
       vectorPage.styles,
     );
-    return buildPageSvg(
-      note.pageWidth,
-      note.pageHeight,
-      pngBytes,
-      primitives,
-    );
+    return buildPageSvg(note.pageWidth, note.pageHeight, pngBytes, primitives);
   }
 
   private throwIfCancelled(requestId: number): void {

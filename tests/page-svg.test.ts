@@ -54,8 +54,24 @@ describe("buildPageSvg", () => {
 
   it("draws rects, dimming hatch-filled ones", () => {
     const primitives: VectorInkPrimitive[] = [
-      { kind: "rect", x: 1, y: 2, width: 3, height: 4, color: "rgb(0,0,0)", fill: "solid" },
-      { kind: "rect", x: 5, y: 6, width: 7, height: 8, color: "rgb(0,0,0)", fill: "hatch" },
+      {
+        kind: "rect",
+        x: 1,
+        y: 2,
+        width: 3,
+        height: 4,
+        color: "rgb(0,0,0)",
+        fill: "solid",
+      },
+      {
+        kind: "rect",
+        x: 5,
+        y: 6,
+        width: 7,
+        height: 8,
+        color: "rgb(0,0,0)",
+        fill: "hatch",
+      },
     ];
     const svg = buildPageSvg(100, 100, PNG_BYTES, primitives);
     expect(svg).toContain(

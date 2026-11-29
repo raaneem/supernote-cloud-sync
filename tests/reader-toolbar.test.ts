@@ -21,13 +21,14 @@ describe("Reader toolbar presentation", () => {
 
     expect(presentation.visibleActions.map((action) => action.id)).toEqual([
       "pages",
+      "toggle-fit-width",
       "zoom-out",
       "zoom-in",
       "copy-page",
       "copy-notebook",
       "export-current",
     ]);
-    expect(presentation.visibleActions.slice(1, 3)).toMatchObject([
+    expect(presentation.visibleActions.slice(2, 4)).toMatchObject([
       { id: "zoom-out", disabled: true },
       { id: "zoom-in", disabled: false },
     ]);
@@ -67,6 +68,7 @@ describe("Reader toolbar presentation", () => {
     expect(presentation.visibleActions).toEqual([]);
     expect(presentation.menuActions.map((action) => action.id)).toEqual([
       "pages",
+      "toggle-fit-width",
       "zoom-out",
       "zoom-in",
       "copy-page",
