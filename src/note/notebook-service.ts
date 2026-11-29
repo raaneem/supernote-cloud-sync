@@ -54,6 +54,10 @@ export interface NotebookSessionLease {
     scale?: number,
     encoding?: "opaque-rgb",
   ): Promise<RenderedNotebookPage>;
+  /** SVG document for the page with vector ink (crisp at any zoom), or null
+   * when the page has no trustworthy vector ink and the caller should fall
+   * back to the bitmap. */
+  renderSvg(pageNumber: number): Promise<string | null>;
   updateView(state: NotebookViewResourceState): NotebookViewUpdateResult;
   close(): void;
 }
@@ -197,7 +201,14 @@ interface PendingPng extends PendingRenderBase {
   reject: (error: Error) => void;
 }
 
-type PendingRender = PendingBitmap | PendingPng;
+interface PendingSvg extends PendingRenderBase {
+  readonly output: "svg";
+  readonly promise: Promise<string | null>;
+  resolve: (svg: string | null) => void;
+  reject: (error: Error) => void;
+}
+
+type PendingRender = PendingBitmap | PendingPng | PendingSvg;
 
 const deferred = <T>(): {
   promise: Promise<T>;
@@ -700,6 +711,9 @@ export class NotebookService implements NotebookSessionProvider {
         ...response.page,
         png: response.page.png,
       });
+    } else if (response.output === "svg" && pending.output === "svg") {
+      pending.settled = true;
+      pending.resolve(response.svg);
     } else {
       if (response.output === "bitmap") {
         response.bitmap.close();
@@ -750,6 +764,8 @@ export class NotebookService implements NotebookSessionProvider {
         ),
       renderPng: (pageNumber, scale = 1, encoding) =>
         this.renderPng(record, descriptor, pageNumber, scale, encoding),
+      renderSvg: (pageNumber) =>
+        this.renderSvg(record, descriptor, pageNumber),
       updateView: (view) => this.updateView(record, descriptor, state, view),
       close: () => {
         if (state.closed) {
@@ -999,6 +1015,56 @@ export class NotebookService implements NotebookSessionProvider {
         scale,
         descriptor.pages[pageNumber - 1]?.bitmapBackgroundBytes ?? 0,
       ),
+      state: "queued",
+      reservationActive: false,
+      settled: false,
+      promise: pending.promise,
+      resolve: pending.resolve,
+      reject: pending.reject,
+    };
+    this.enqueue(render);
+    return render.promise;
+  }
+
+  // Display-path sibling of renderPng: the page as an SVG document with
+  // vector ink (crisp at any zoom), or null when the page has no
+  // trustworthy vector ink and the caller should fall back to the bitmap.
+  // Unlike renderPng this is a display render, so it neither releases
+  // display resources nor drops to export priority.
+  private renderSvg(
+    record: SessionRecord,
+    descriptor: NotebookDescriptor,
+    pageNumber: number,
+  ): Promise<string | null> {
+    const invalid = this.renderError(record, descriptor, pageNumber);
+    if (invalid) {
+      return Promise.reject(invalid);
+    }
+    if (!record.resident || record.opening) {
+      return this.ensureResident(record).then(() =>
+        this.renderSvg(record, descriptor, pageNumber),
+      );
+    }
+    record.lastUsed = ++this.resourceClock;
+    const pending = deferred<string | null>();
+    const id = this.nextRequestId++;
+    const render: PendingSvg = {
+      id,
+      output: "svg",
+      record,
+      request: {
+        type: "render",
+        id,
+        sessionId: record.id,
+        generation: record.generation,
+        pageNumber,
+        output: "svg",
+      },
+      priority: RENDER_PRIORITY.currentPage,
+      sequence: this.nextRenderSequence++,
+      // The worker decodes the page background and holds the SVG string;
+      // two page buffers is a fair reservation.
+      estimatedBytes: record.pagePixelBytes * 2,
       state: "queued",
       reservationActive: false,
       settled: false,
@@ -1412,21 +1478,6 @@ export class NotebookService implements NotebookSessionProvider {
       }
     }
     return false;
-  }
-
-  private retainedBytes(): number {
-    return (
-      [...this.sessionsById.values()].reduce(
-        (total, session) =>
-          total +
-          session.sourceBytes +
-          session.parsedBytes +
-          this.canvasBytes(session),
-        0,
-      ) +
-      this.retainedBitmapBytes +
-      this.inFlightBytes
-    );
   }
 
   private renderError(

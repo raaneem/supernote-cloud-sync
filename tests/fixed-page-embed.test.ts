@@ -59,6 +59,7 @@ const createLease = (
     thumbnailBitmap: vi
       .fn()
       .mockReturnValue(options.bitmapPromise ?? Promise.resolve(handle)),
+    renderSvg: vi.fn(async () => null),
     renderPng: vi.fn(),
     updateView: vi
       .fn()

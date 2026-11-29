@@ -149,6 +149,7 @@ const createService = (
             }),
             bitmap: vi.fn(),
             thumbnailBitmap: vi.fn(),
+            renderSvg: vi.fn(async () => null),
             renderPng: vi.fn(
               overrides.renderPng ??
                 (async (pageNumber: number) => ({
@@ -201,6 +202,7 @@ describe("ExportService", () => {
       }),
       bitmap: vi.fn(),
       thumbnailBitmap: vi.fn(),
+      renderSvg: vi.fn(async () => null),
       renderPng,
       updateView: vi.fn(),
       close,
@@ -251,6 +253,7 @@ describe("ExportService", () => {
         }),
         bitmap: vi.fn(),
         thumbnailBitmap: vi.fn(),
+        renderSvg: vi.fn(async () => null),
         renderPng: vi.fn(async () => ({
           png: new Uint8Array([1]),
           width: 1920,
