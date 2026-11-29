@@ -27,6 +27,11 @@ workerScope.onmessage = (event): void => {
       workerScope.postMessage(response, [response.bitmap]);
       return;
     }
+    if (response.output === "svg") {
+      // Plain string payload - nothing to transfer.
+      workerScope.postMessage(response);
+      return;
+    }
     const buffer = response.page.png.buffer;
     workerScope.postMessage(
       {

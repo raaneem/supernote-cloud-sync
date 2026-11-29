@@ -16,6 +16,12 @@ const bundle = async (path: string): Promise<string> => {
     platform: "browser",
     target: "es2022",
     external: ["node:*", "obsidian"],
+    alias: {
+      // Same stub the production bundle uses (see esbuild.config.mjs).
+      "image-js": fileURLToPath(
+        new URL("../src/shared/image-js-stub.ts", import.meta.url),
+      ),
+    },
   });
   return result.outputFiles[0]?.text ?? "";
 };
@@ -58,9 +64,16 @@ describe("mobile compatibility boundary", () => {
     expect(main).not.toContain('from "supernote-typescript/lib/parsing"');
     expect(main).not.toContain('from "supernote-typescript/lib/conversion"');
     expect(worker).toContain("NotebookWorkerRuntime");
-    expect(worker).not.toContain("image-js");
+    // Assert on the dependency, not the word: supernote-typescript's own
+    // comments mention image-js, and those survive in an unminified bundle.
+    expect(worker).not.toContain('from "image-js"');
+    expect(worker).not.toContain('require("image-js")');
     expect(worker).not.toContain("toImage");
     expect(worker).not.toContain('require("node:');
-    expect(new TextEncoder().encode(worker).byteLength).toBeLessThan(100_000);
+    // 100KB before vector ink; the stroke machinery (parseStrokes,
+    // deriveStrokeStyle, ink masks, RLE decoder) the reader's crisp-zoom
+    // SVG rendering needs costs ~50KB unminified (~40KB minified in the
+    // production bundle, which stays well under its own 4MB cap).
+    expect(new TextEncoder().encode(worker).byteLength).toBeLessThan(160_000);
   });
 });

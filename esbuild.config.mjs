@@ -47,6 +47,13 @@ const inlineWorkerPlugin = {
         target: "es2022",
         minify: production,
         metafile: production,
+        alias: {
+          // supernote-typescript's svg/vector-ink/conversion modules import
+          // image-js at module scope; the code paths used here never call
+          // it, and the lockfile must stay image-js-free (see
+          // tests/worker-ownership-lifecycle.test.ts).
+          "image-js": resolve("src/shared/image-js-stub.ts"),
+        },
         loader: {
           ".ttf": "binary",
         },
@@ -108,6 +115,9 @@ const context = await esbuild.context({
   metafile: production,
   sourcemap: production ? false : "inline",
   treeShaking: true,
+  alias: {
+    "image-js": resolve("src/shared/image-js-stub.ts"),
+  },
   outfile: "main.js",
   loader: {
     ".ttf": "binary",

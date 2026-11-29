@@ -1,4 +1,10 @@
 import { SupernoteX } from "supernote-typescript/lib/parsing";
+import {
+  buildVectorInkBackgroundNote,
+  buildVectorInkPrimitives,
+  prepareVectorInkPages,
+} from "supernote-typescript/lib/vector-ink";
+import { buildPageSvg } from "./page-svg";
 import SparkMD5 from "spark-md5";
 
 import {
@@ -306,10 +312,22 @@ export class NotebookWorkerRuntime {
       );
     }
 
-    this.inFlightRenders += 1;
+      this.inFlightRenders += 1;
     this.activeRenderIds.add(request.id);
     try {
       this.throwIfCancelled(request.id);
+      if (request.output === "svg") {
+        const svg = await this.renderSvg(session, request.pageNumber);
+        this.throwIfCancelled(request.id);
+        return {
+          type: "rendered",
+          id: request.id,
+          sessionId: request.sessionId,
+          generation: request.generation,
+          output: "svg",
+          svg,
+        };
+      }
       const decoded = await this.decode(session, request.pageNumber);
       this.throwIfCancelled(request.id);
       this.renderCount += 1;
@@ -359,6 +377,49 @@ export class NotebookWorkerRuntime {
       this.activeRenderIds.delete(request.id);
       this.cancelledRenders.delete(request.id);
     }
+  }
+
+  // Renders one page as a standalone SVG document: the page's raster
+  // background (templates/images, ink layers removed) with the pen strokes
+  // drawn as real vector paths on top (supernote-typescript 0.7.x's
+  // vector-ink machinery), so the page stays crisp at any zoom. Returns
+  // null when the page's strokes don't decode trustworthily - the caller
+  // then falls back to the raster bitmap for that page.
+  private async renderSvg(
+    session: WorkerSession,
+    pageNumber: number,
+  ): Promise<string | null> {
+    const note = session.note;
+    const vectorPages = prepareVectorInkPages(note, [pageNumber], 1);
+    const vectorPage = vectorPages[0];
+    if (!vectorPage?.useVectorInk) {
+      return null;
+    }
+    const backgroundNote = buildVectorInkBackgroundNote(note, vectorPages);
+    const backgroundPage = backgroundNote.pages[pageNumber - 1]!;
+    const decoded = await rasterizeNotebookPage(
+      note.pageWidth,
+      note.pageHeight,
+      {
+        pageStyle: backgroundPage.PAGESTYLE,
+        layerSequence: backgroundPage.LAYERSEQ,
+        layers: Object.fromEntries(
+          backgroundPage.LAYERSEQ.map((name) => [name, backgroundPage[name]]),
+        ),
+      },
+      (bytes) => this.imageCodec.decodeBitmap(bytes),
+    );
+    const pngBytes = await this.imageCodec.encodePng(decoded);
+    const primitives = buildVectorInkPrimitives(
+      vectorPage.strokes,
+      vectorPage.styles,
+    );
+    return buildPageSvg(
+      note.pageWidth,
+      note.pageHeight,
+      pngBytes,
+      primitives,
+    );
   }
 
   private throwIfCancelled(requestId: number): void {
