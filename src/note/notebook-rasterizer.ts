@@ -30,8 +30,10 @@ interface Rgba {
 const transparent: Rgba = { red: 0, green: 0, blue: 0, alpha: 0 };
 const unknown: Rgba = { red: 255, green: 255, blue: 255, alpha: 0 };
 const black: Rgba = { red: 0, green: 0, blue: 0, alpha: 255 };
-const darkGray: Rgba = { red: 169, green: 169, blue: 169, alpha: 255 };
-const gray: Rgba = { red: 128, green: 128, blue: 128, alpha: 255 };
+// Gray levels follow supernote-typescript 0.7.x, which swapped the 0.3.0
+// values so darkGray < gray in lightness (matching the device's rendering).
+const darkGray: Rgba = { red: 128, green: 128, blue: 128, alpha: 255 };
+const gray: Rgba = { red: 169, green: 169, blue: 169, alpha: 255 };
 const white: Rgba = { red: 255, green: 255, blue: 255, alpha: 255 };
 
 const palette = new Map<number, Rgba>([
