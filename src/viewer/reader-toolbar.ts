@@ -7,6 +7,7 @@ export type ReaderToolbarActionId =
   | "copy-page"
   | "copy-notebook"
   | "export-current"
+  | "export-notebook"
   | "back"
   | "toggle-selection"
   | "export-selected";
@@ -46,6 +47,7 @@ export const READER_TOOLBAR_ACTION_CATALOG: Readonly<
   "copy-page": { icon: "copy", label: "Copy current page embed" },
   "copy-notebook": { icon: "notebook", label: "Copy notebook embed" },
   "export-current": { icon: "download", label: "Export current page" },
+  "export-notebook": { icon: "files", label: "Export notebook" },
   back: { icon: "arrow-left", label: "Back to page" },
   "toggle-selection": { icon: "list-checks", label: "Select pages" },
   "export-selected": {
@@ -128,6 +130,7 @@ export const readerToolbarPresentation = (
     catalogAction("copy-page"),
     catalogAction("copy-notebook"),
     catalogAction("export-current"),
+    catalogAction("export-notebook"),
   ];
   const gridActions = [
     catalogAction("back"),
@@ -143,6 +146,7 @@ export const readerToolbarPresentation = (
       disabled: state.selectedPages === 0,
       badge: state.selectedPages,
     },
+    catalogAction("export-notebook"),
   ];
   const actions = state.mode === "grid" ? gridActions : pagerActions;
   return {

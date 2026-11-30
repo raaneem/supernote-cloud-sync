@@ -356,6 +356,10 @@ export class NoteReader {
       case "export-selected":
         void this.openExportSheet();
         break;
+      case "export-notebook":
+        this.state.selectAll();
+        void this.openExportSheet();
+        break;
     }
   }
 
