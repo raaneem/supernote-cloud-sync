@@ -412,9 +412,11 @@ export class SupernoteNoteView extends FileView {
     }
     const pageOpen = planPageOpen(
       this.pendingPage,
-      (sameNotebook ? previous?.currentPage : null) ??
-        session.descriptor.devicePage ??
-        1,
+      // Open at page 1, not the device's last-viewed page
+      // (FINALOPERATION_PAGE) - resuming mid-note on every fresh open read
+      // as "always starts on the last page". Reloads of the same notebook
+      // still keep the reader's current page via `previous`.
+      (sameNotebook ? previous?.currentPage : null) ?? 1,
       session.descriptor.pageCount,
     );
     const handoff = planRevisionHandoff(

@@ -38,7 +38,7 @@ describe("notebook rasterizer", () => {
       width: 2,
       height: 2,
       pixels: Uint8ClampedArray.from([
-        255, 255, 255, 255, 0, 0, 0, 255, 128, 128, 128, 255, 255, 255, 255,
+        255, 255, 255, 255, 0, 0, 0, 255, 169, 169, 169, 255, 255, 255, 255,
         255,
       ]),
     });
@@ -86,7 +86,7 @@ describe("notebook rasterizer", () => {
       {
         width: 129,
         encoded: [0x64, 0x80, 0x64, 0],
-        finalPixel: [128, 128, 128, 255],
+        finalPixel: [169, 169, 169, 255],
       },
       {
         width: 10,

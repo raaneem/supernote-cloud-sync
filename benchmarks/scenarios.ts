@@ -233,7 +233,7 @@ class RenderBudgetWorker {
       });
       return;
     }
-    if (request.output === "png") {
+    if (request.output !== "bitmap") {
       throw new Error("Render-budget contract requests bitmaps only");
     }
     const width = request.maxWidth ?? 1_920;

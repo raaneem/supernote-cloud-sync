@@ -1414,21 +1414,6 @@ export class NotebookService implements NotebookSessionProvider {
     return false;
   }
 
-  private retainedBytes(): number {
-    return (
-      [...this.sessionsById.values()].reduce(
-        (total, session) =>
-          total +
-          session.sourceBytes +
-          session.parsedBytes +
-          this.canvasBytes(session),
-        0,
-      ) +
-      this.retainedBitmapBytes +
-      this.inFlightBytes
-    );
-  }
-
   private renderError(
     record: SessionRecord,
     descriptor: NotebookDescriptor,

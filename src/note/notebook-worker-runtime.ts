@@ -1,4 +1,5 @@
 import { SupernoteX } from "supernote-typescript/lib/parsing";
+import { renderVectorPage } from "./notebook-vector-render";
 import SparkMD5 from "spark-md5";
 
 import {
@@ -44,7 +45,7 @@ const PROPERTY_SLOT_BYTES = 16;
 const STRING_HEADER_BYTES = 16;
 
 const estimateParsedMetadataBytes = (
-  root: object,
+  root: unknown,
   sourceBuffer: ArrayBuffer,
 ): number => {
   const seenObjects = new WeakSet<object>();
@@ -139,6 +140,8 @@ const pageFingerprint = (page: SupernoteX["pages"][number]): string => {
 };
 
 const devicePage = (note: SupernoteX): number | null => {
+  // SAFETY: IHeader's type doesn't declare FINALOPERATION_PAGE, but real
+  // .note headers carry it - cast to a record to read the untyped field.
   const raw = (note.header as unknown as Record<string, unknown>)[
     "FINALOPERATION_PAGE"
   ];
@@ -371,6 +374,16 @@ export class NotebookWorkerRuntime {
     session: WorkerSession,
     pageNumber: number,
   ): Promise<RasterizedNotebookPage> {
+    // Prefer vector-drawn strokes (anti-aliased by the canvas) over the
+    // device's 1-bit ink raster, which reads as dotted/aliased when scaled.
+    const vectorPage = await renderVectorPage(
+      session.note,
+      pageNumber,
+      (bytes) => this.imageCodec.decodeBitmap(bytes),
+    );
+    if (vectorPage) {
+      return vectorPage;
+    }
     const page = session.note.pages[pageNumber - 1]!;
     return rasterizeNotebookPage(
       session.note.pageWidth,

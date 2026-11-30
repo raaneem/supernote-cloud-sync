@@ -2,6 +2,7 @@ export type ReaderToolbarMode = "pager" | "grid";
 
 export type ReaderToolbarActionId =
   | "pages"
+  | "toggle-fit-width"
   | "zoom-out"
   | "zoom-in"
   | "copy-page"
@@ -41,6 +42,7 @@ export const READER_TOOLBAR_ACTION_CATALOG: Readonly<
   Record<ReaderToolbarActionId, { icon: string; label: string }>
 > = {
   pages: { icon: "layout-grid", label: "Pages" },
+  "toggle-fit-width": { icon: "unfold-horizontal", label: "Fit width" },
   "zoom-out": { icon: "zoom-out", label: "Zoom out" },
   "zoom-in": { icon: "zoom-in", label: "Zoom in" },
   "copy-page": { icon: "copy", label: "Copy current page embed" },
@@ -124,6 +126,7 @@ export const readerToolbarPresentation = (
     : [];
   const pagerActions = [
     catalogAction("pages"),
+    catalogAction("toggle-fit-width"),
     ...zoomActions,
     catalogAction("copy-page"),
     catalogAction("copy-notebook"),
