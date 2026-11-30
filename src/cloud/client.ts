@@ -15,7 +15,15 @@ import {
   normalizeVerificationCode,
 } from "./verification-code";
 
-const BASE_URL = "https://cloud.supernote.com/api";
+// Supernote runs separate, region-locked Cloud deployments: an account
+// registered on one does not exist on the other. The client defaults to the
+// international deployment; setRegion() switches before login.
+export type SupernoteCloudRegion = "international" | "china";
+
+export const CLOUD_REGION_BASE_URLS: Record<SupernoteCloudRegion, string> = {
+  international: "https://cloud.supernote.com/api",
+  china: "https://cloud.supernote.com.cn/api",
+};
 
 export interface RequestOptions {
   url: string;
@@ -106,6 +114,7 @@ export class SupernoteCloudClient
 {
   private token: string | null;
   private csrfToken: string | null = null;
+  private baseUrl = CLOUD_REGION_BASE_URLS.international;
 
   constructor(
     token: string | null,
@@ -113,6 +122,15 @@ export class SupernoteCloudClient
     private readonly pageSize = 100,
   ) {
     this.token = token;
+  }
+
+  // Points the client at a different Cloud deployment. CSRF tokens are
+  // per-host, so any captured one is dropped. Auth tokens are NOT cleared
+  // here — the caller owns session semantics (a token from another
+  // deployment is meaningless, so the plugin signs out on region change).
+  setRegion(region: SupernoteCloudRegion): void {
+    this.baseUrl = CLOUD_REGION_BASE_URLS[region];
+    this.csrfToken = null;
   }
 
   get accessToken(): string | null {
@@ -440,7 +458,7 @@ export class SupernoteCloudClient
     }
 
     const response = await this.request({
-      url: `${BASE_URL}${path}`,
+      url: `${this.baseUrl}${path}`,
       method: "POST",
       headers,
       body: JSON.stringify(payload),
@@ -494,7 +512,7 @@ export class SupernoteCloudClient
 
   private async refreshCsrf(): Promise<void> {
     const response = await this.request({
-      url: `${BASE_URL}/csrf`,
+      url: `${this.baseUrl}/csrf`,
       method: "GET",
     });
     this.assertHttpStatus(response.status);

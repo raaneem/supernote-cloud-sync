@@ -385,3 +385,33 @@ describe("SupernoteCloudClient", () => {
     });
   });
 });
+
+describe("SupernoteCloudClient regions", () => {
+  const captureUrls = () => {
+    const urls: string[] = [];
+    const request: RequestExecutor = vi.fn(async (options) => {
+      urls.push(options.url);
+      return {
+        status: 200,
+        json: { success: true },
+        arrayBuffer: new ArrayBuffer(0),
+      };
+    });
+    return { urls, request };
+  };
+
+  it("defaults to the international deployment", async () => {
+    const { urls, request } = captureUrls();
+    const client = new SupernoteCloudClient(null, request);
+    await client.login("user@example.com", "pw").catch(() => undefined);
+    expect(urls[0]).toMatch(/^https:\/\/cloud\.supernote\.com\/api\//);
+  });
+
+  it('sends requests to the China deployment after setRegion("china")', async () => {
+    const { urls, request } = captureUrls();
+    const client = new SupernoteCloudClient(null, request);
+    client.setRegion("china");
+    await client.login("user@example.com", "pw").catch(() => undefined);
+    expect(urls[0]).toMatch(/^https:\/\/cloud\.supernote\.com\.cn\/api\//);
+  });
+});
