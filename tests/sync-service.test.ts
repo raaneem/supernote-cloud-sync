@@ -367,6 +367,46 @@ describe("SyncService mirror", () => {
     expect(cloud.download).not.toHaveBeenCalled();
   });
 
+  it("adopts an untracked local file that matches the Cloud file", async () => {
+    const vault = new MemoryVault();
+    const { cloud, service } = createService(vault);
+    const manifest = emptyManifest();
+    const input = {
+      file,
+      remotePath: "/Note/Journal/2026/7 July 2026.note",
+    };
+    // A leftover local file with no manifest baseline (e.g. a folder removed
+    // from mirroring and added back), matching the Cloud bytes.
+    const vaultPath = "supernote/Note/Journal/2026/7 July 2026.note";
+    await vault.writeBinary(vaultPath, new Uint8Array([9]));
+    cloud.download.mockClear();
+
+    await expect(service.mirrorFile(input, manifest)).resolves.toMatchObject({
+      status: "skipped",
+      vaultPath,
+    });
+    expect(cloud.download).not.toHaveBeenCalled();
+    expect(manifest.files[file.id]?.md5).toBe(descriptor.md5);
+  });
+
+  it("still protects an untracked local file that differs from the Cloud", async () => {
+    const vault = new MemoryVault();
+    const { service } = createService(vault);
+    const manifest = emptyManifest();
+    const input = {
+      file,
+      remotePath: "/Note/Journal/2026/7 July 2026.note",
+    };
+    const vaultPath = "supernote/Note/Journal/2026/7 July 2026.note";
+    await vault.writeBinary(vaultPath, new Uint8Array([1, 2, 3]));
+
+    await expect(service.mirrorFile(input, manifest)).resolves.toMatchObject({
+      status: "protected",
+      vaultPath,
+    });
+    expect(manifest.files[file.id]).toBeUndefined();
+  });
+
   it("removes a cloud-deleted file from the Mirror and its manifest", async () => {
     const vault = new MemoryVault();
     const { service } = createService(vault);
