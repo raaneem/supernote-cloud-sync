@@ -5,6 +5,7 @@
   "minAppVersion": "1.7.2",
   "description": "Sync Supernote Cloud, read and embed notebooks, export or transcribe pages, automate changes, and optionally send files back.",
   "author": "raaneem",
+  "authorUrl": "https://lilco.dev",
   "fundingUrl": "https://ko-fi.com/raaneem",
   "isDesktopOnly": false
 }

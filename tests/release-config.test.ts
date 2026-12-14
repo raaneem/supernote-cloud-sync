@@ -31,6 +31,17 @@ describe("release repository configuration", () => {
     expect(workflow).not.toMatch(/draft:\s*false|prerelease:\s*false/);
   });
 
+  it("attests every release install asset", async () => {
+    const workflow = await source("../.github/workflows/release.yml");
+
+    expect(workflow).toContain("uses: actions/attest@v4");
+    expect(workflow).toContain("id-token: write");
+    expect(workflow).toContain("attestations: write");
+    expect(workflow).toMatch(
+      /subject-path: \|\n\s+main\.js\n\s+manifest\.json\n\s+styles\.css/,
+    );
+  });
+
   it("carries the portable release safety ignores", async () => {
     const ignores = await source("../.gitignore");
     for (const pattern of [
